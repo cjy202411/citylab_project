@@ -10,7 +10,13 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 
+# add executable and dependencies
+add_executable(patrol_executable src/patrol.cpp)
+ament_target_dependencies(patrol_executable rclcpp sensor_msgs)
 
+# install executable
+install(TARGETS patrol_executable
+ DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

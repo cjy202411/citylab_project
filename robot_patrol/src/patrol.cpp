@@ -1,9 +1,9 @@
 // include headfiles
+#include "rclcpp/qos.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "sensor_msgs/msg/laser_scan.hpp"
 #include <functional>
 #include <string>
-#include "sensor_msgs/msg/laser_scan.hpp"
-#include "rclcpp/qos.hpp"
 
 // Create a class named Patrol inherits from Node class.
 class Patrol : public rclcpp::Node {
@@ -11,14 +11,16 @@ public:
   Patrol(const std::string &patrol_name, double timer_period = 0.1)
       : Node(patrol_name), direction_(0.0), linear_vel_x_(0.0),
         angular_vel_z_(0.0) {
+    // Show timer period
+    RCLCPP_INFO(this->get_logger(), "timer period:%4.2f", timer_period);
 
     // make a subscriber for listen to the laser topic
-    auto qos = rclcpp::QoS(10).reliability(rclcpp::ReliabilityPolicy::Reliable);  // is the most used to read LaserScan data
+    auto qos = rclcpp::QoS(10).reliability(
+        rclcpp::ReliabilityPolicy::Reliable); // is the most used to read
+                                              // LaserScan data
     subscriber_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
-            "/fastbot_1/scan",
-            qos,
-            std::bind(&ObstacleDetectorNode::laserscan_callback, this, std::placeholders::_1)
-        );
+        "/fastbot_1/scan", qos,
+        std::bind(&Patrol::laserscan_callback, this, std::placeholders::_1));
 
     // make a publisher for publishing to topic /cmd_vel
 
@@ -45,18 +47,24 @@ private:
   //  For call publich_move_command()
   void move_callback() { publich_move_command(); }
   // subscription callback
-  void laserscan_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg) 
-  { 
-    update_angular_direction(msg); 
+  void laserscan_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg) {
+    update_angular_direction(msg);
   }
 
   // robot control related functions
   //  update angular direction in Z
-  void update_angular_direction(const sensor_msgs::msg::LaserScan::SharedPtr msg) 
-  {
+  void
+  update_angular_direction(const sensor_msgs::msg::LaserScan::SharedPtr msg) {
     // get laser data
     RCLCPP_INFO(this->get_logger(), "get laser data.");
-
+    //--- for debug #1 ---
+    // Find the minimum distance in the ranges array
+    float min_distance =
+        *std::min_element(msg->ranges.begin(), msg->ranges.end());
+    // Log the minimum distance value
+    RCLCPP_INFO(this->get_logger(), "Minimum distance: %.2f meters",
+                min_distance);
+    //--- end for debug #1 ---
     // checking front obstacle whether exist or not (distance < 35cm )
     RCLCPP_INFO(this->get_logger(), "checking robot front.");
 
@@ -84,13 +92,10 @@ private:
                 linear_vel_x, angular_vel_z);
     // publishing to /cmd_vel
   }
+};
 
-}
-
-
-//Main function
-int main(int argc, char** argv)
-{
+// Main function
+int main(int argc, char **argv) {
   // initialize the ROS2 communication
   rclcpp::init(argc, argv);
   // declare the node constructor

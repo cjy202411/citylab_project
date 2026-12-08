@@ -11,7 +11,7 @@ public:
   Patrol(const std::string &patrol_name, double timer_period = 0.1)
       : Node(patrol_name), direction_(0.0), linear_vel_x_(0.0),
         angular_vel_z_(0.0) {
-        
+
     // make a subscriber for listen to the laser topic
     auto qos = rclcpp::QoS(10).reliability(rclcpp::ReliabilityPolicy::Reliable);  // is the most used to read LaserScan data
     subscriber_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
@@ -44,11 +44,16 @@ private:
   // callback functions
   //  For call publich_move_command()
   void move_callback() { publich_move_command(); }
-  void laserscan_callback() { update_angular_direction(); }
+  // subscription callback
+  void laserscan_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg) 
+  { 
+    update_angular_direction(msg); 
+  }
 
   // robot control related functions
   //  update angular direction in Z
-  void update_angular_direction() {
+  void update_angular_direction(const sensor_msgs::msg::LaserScan::SharedPtr msg) 
+  {
     // get laser data
     RCLCPP_INFO(this->get_logger(), "get laser data.");
 

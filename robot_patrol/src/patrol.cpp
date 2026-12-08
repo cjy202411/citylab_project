@@ -2,6 +2,8 @@
 #include "rclcpp/rclcpp.hpp"
 #include <functional>
 #include <string>
+#include "sensor_msgs/msg/laser_scan.hpp"
+#include "rclcpp/qos.hpp"
 
 // Create a class named Patrol inherits from Node class.
 class Patrol : public rclcpp::Node {
@@ -9,7 +11,14 @@ public:
   Patrol(const std::string &patrol_name, double timer_period = 0.1)
       : Node(patrol_name), direction_(0.0), linear_vel_x_(0.0),
         angular_vel_z_(0.0) {
+        
     // make a subscriber for listen to the laser topic
+    auto qos = rclcpp::QoS(10).reliability(rclcpp::ReliabilityPolicy::Reliable);  // is the most used to read LaserScan data
+    subscriber_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
+            "/fastbot_1/scan",
+            qos,
+            std::bind(&ObstacleDetectorNode::laserscan_callback, this, std::placeholders::_1)
+        );
 
     // make a publisher for publishing to topic /cmd_vel
 
@@ -27,11 +36,15 @@ private:
   double direction_;     // in radians, toward the most open area.
   double linear_vel_x_;  // desired robot linear velocity in X
   double angular_vel_z_; // desired robot angular velocity in Z
+
+private:
+  rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr subscriber_;
+
 private:
   // callback functions
   //  For call publich_move_command()
   void move_callback() { publich_move_command(); }
-  void laser_callback() { update_angular_direction(); }
+  void laserscan_callback() { update_angular_direction(); }
 
   // robot control related functions
   //  update angular direction in Z

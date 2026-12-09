@@ -67,24 +67,105 @@ private:
     float angle_increment = msg->angle_increment;
     RCLCPP_INFO(this->get_logger(), "Angle Increment:%f", angle_increment);
 
-    //--- for debug #1 ---
-    // Find the minimum distance in the ranges array
-    float min_distance =
-        *std::min_element(msg->ranges.begin(), msg->ranges.end());
-    // Log the minimum distance value
-    RCLCPP_INFO(this->get_logger(), "Minimum distance: %.2f meters",
-                min_distance);
-    //--- end for debug #1 ---
-    // checking front obstacle whether exist or not (distance < 35cm )
-    RCLCPP_INFO(this->get_logger(), "checking robot front.");
+    // checking front obstacle, front: -15 degree (-0.26179938) to 15 degree
+    // (0.26179938)
+    //// Do the filter
+    bool obstacle_flag{false};
+    const float obstacle_closer_distance = 0.35; // meter
+    //    float min_in_range = 20;                     // meter
+    const float PI = 3.1415926f;
+    const float FACTOR_DEG2RAD = PI / 180.0f;
+    const float FACTOR_RAD2DEG = 180.0f / PI;
+    //    const float area_range_rad = 30.0f * FACTOR_DEG2RAD;
+    const float front_start_angle_rad = -15.0f * FACTOR_DEG2RAD;
+    const float front_end_angle_rad = 15.0f * FACTOR_DEG2RAD;
 
-    // while front obstacle exist, find most open direction.
+    // find concern laser rays start index and angle
+    int concern_laser_rays_start_index =
+        ceil((-PI / 2 - angle_min) / angle_increment);
+    float concern_laser_rays_start_angle_rad =
+        angle_increment * concern_laser_rays_start_index;
     RCLCPP_INFO(this->get_logger(),
-                "obstacle in front, find the most open direction.");
-    calculate_direction();
-    // while front obstacle does not exist, reset direction to zero.
-    RCLCPP_INFO(this->get_logger(), "front open, direction reset to zero.");
+                "Concern_laser_rays start at index:%d, ang:%f",
+                concern_laser_rays_start_index,
+                concern_laser_rays_start_angle_rad * FACTOR_RAD2DEG);
+    // find concern laser rays end index and angle
+    int concern_laser_rays_end_index =
+        floor((PI / 2 - angle_min) / angle_increment);
+    float concern_laser_rays_end_angle_rad =
+        angle_increment * concern_laser_rays_end_index;
+    RCLCPP_INFO(this->get_logger(),
+                "Concern_laser_rays end at index:%d, ang:%f",
+                concern_laser_rays_end_index,
+                concern_laser_rays_end_angle_rad * FACTOR_RAD2DEG);
+    // get all concern rays
+    obstacle_flag = false;
+    float the_most_open_direction = direction_;
+    float the_most_open_range = 0.0f;
+    for (size_t i = size_t(concern_laser_rays_start_index);
+         i < size_t(concern_laser_rays_end_index); ++i) {
+      float r = msg->ranges[i];
+
+      // 1. Ignor NaN、+inf、-inf
+      // 2. Make sure range valid
+      if (std::isfinite(r) && r >= msg->range_min && r <= msg->range_max) {
+        float present_angle = msg->angle_min + i * msg->angle_increment;
+        // 在此處理有效的距離 r 與對應角度 angle
+        // check front obstacle exist or not
+        if (present_angle >= front_start_angle_rad &&
+            present_angle <= front_end_angle_rad) {
+          if (!obstacle_flag && r <= obstacle_closer_distance) {
+            obstacle_flag = true; // Obstacle exist
+            RCLCPP_INFO(this->get_logger(),
+                        "Obstacle at front: %f m, %f degree", r,
+                        present_angle * FACTOR_RAD2DEG);
+            RCLCPP_INFO(this->get_logger(), "Turn to the most open direction");
+          } // else if (!obstacle_flag) {
+          //  obstacle_flag = false;
+          //}
+        } else {
+          // find the most open direction
+          if (r > the_most_open_range) {
+            the_most_open_range = r;                 // update the range
+            the_most_open_direction = present_angle; // update the angle
+          }
+        }
+      }
+    }
+    if (obstacle_flag) {
+      direction_ = the_most_open_direction;
+      RCLCPP_INFO(this->get_logger(),
+                  "The most open direction:%f deg, range:%f m",
+                  direction_ * FACTOR_RAD2DEG, the_most_open_range);
+      RCLCPP_INFO(this->get_logger(), "Robot Turning toward the direction");
+      // call move to turn;
+    } else {
+      direction_ = 0.0; // go forward
+      RCLCPP_INFO(this->get_logger(), "Robot go forward");
+      // call move go forward;
+    }
+
+    /*
+        //--- for debug #1 ---
+        // Find the minimum distance in the ranges array
+        float min_distance =
+            *std::min_element(msg->ranges.begin(), msg->ranges.end());
+        // Log the minimum distance value
+        RCLCPP_INFO(this->get_logger(), "Minimum distance: %.2f meters",
+                    min_distance);
+        //--- end for debug #1 ---
+        // checking front obstacle whether exist or not (distance < 35cm )
+        RCLCPP_INFO(this->get_logger(), "checking robot front.");
+
+        // while front obstacle exist, find most open direction.
+        RCLCPP_INFO(this->get_logger(),
+                    "obstacle in front, find the most open direction.");
+        calculate_direction();
+        // while front obstacle does not exist, reset direction to zero.
+        RCLCPP_INFO(this->get_logger(), "front open, direction reset to zero.");
+    */
   }
+
   // calculate direction
   void calculate_direction() {
     RCLCPP_INFO(this->get_logger(), "Start calculating direction");

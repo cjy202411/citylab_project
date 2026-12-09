@@ -57,6 +57,16 @@ private:
   update_angular_direction(const sensor_msgs::msg::LaserScan::SharedPtr msg) {
     // get laser data
     RCLCPP_INFO(this->get_logger(), "get laser data.");
+    // get angle_min
+    float angle_min = msg->angle_min;
+    RCLCPP_INFO(this->get_logger(), "Min Angle:%f", angle_min);
+    // get angle_max
+    float angle_max = msg->angle_max;
+    RCLCPP_INFO(this->get_logger(), "Max Angle:%f", angle_max);
+    // get angle_increment
+    float angle_increment = msg->angle_increment;
+    RCLCPP_INFO(this->get_logger(), "Angle Increment:%f", angle_increment);
+
     //--- for debug #1 ---
     // Find the minimum distance in the ranges array
     float min_distance =
